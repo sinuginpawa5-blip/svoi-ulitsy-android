@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
           test -f "$PROJECT_DIR/project.godot"
-          cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
+          cat > "$PROJECT_DIR/export_presets.cfg" <<EOF
           [preset.0]
           name="Android"
           platform="Android"
@@ -88,6 +88,9 @@ jobs:
           [preset.0.options]
           custom_template/debug=""
           custom_template/release=""
+          keystore/debug="$GITHUB_WORKSPACE/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
           gradle_build/use_gradle_build=false
           gradle_build/gradle_build_directory=""
           gradle_build/android_source_template=""
@@ -114,6 +117,19 @@ jobs:
           user_data/keep_screen_on=true
           permissions/internet=false
           permissions/access_network_state=false
+          EOF
+
+      - name: Configure Godot Android SDK paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
           EOF
 
       - name: Import project and export APK
