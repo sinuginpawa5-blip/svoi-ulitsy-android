@@ -1,11 +1,10 @@
 name: Extract prototype source
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - work/initial-audit
-    paths:
-      - '.github/workflows/extract-prototype.yml'
 
 permissions:
   contents: write
