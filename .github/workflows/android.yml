@@ -74,6 +74,216 @@ jobs:
           test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
           test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
 
+      - name: Inspect original prototype archive for Android export settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$GITHUB_WORKSPACE/svoi_ulitsy_prototype_07.zip"
+          if [ -f "$ARCHIVE" ]; then
+            echo "Original archive found:"
+            unzip -Z1 "$ARCHIVE" | grep -Ei '(^|/)export_presets\\.cfg$|(^|/)project\\.godot        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
+          test -f "$PROJECT_DIR/project.godot"
+          cat > "$PROJECT_DIR/export_presets.cfg" <<EOF
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/svoi_ulitsy.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          keystore/debug="$GITHUB_WORKSPACE/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          gradle_build/use_gradle_build=false
+          gradle_build/gradle_build_directory=""
+          gradle_build/android_source_template=""
+          gradle_build/compress_native_libraries=false
+          gradle_build/export_format=0
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="0.7.0"
+          package/unique_name="org.openai.svoiulitsy"
+          package/name="Свои улицы"
+          package/signed=true
+          package/app_category=2
+          package/retain_data_on_uninstall=false
+          package/exclude_from_recents=false
+          package/show_in_android_tv=false
+          package/show_in_app_library=true
+          graphics/opengl_debug=false
+          xr_features/xr_mode=0
+          screen/immersive_mode=true
+          screen/edge_to_edge=false
+          user_data/keep_screen_on=true
+          permissions/internet=false
+          permissions/access_network_state=false
+          EOF
+
+      - name: Configure Godot Android SDK paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+      - name: Import project and export APK
+        shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
+          mkdir -p "$PROJECT_DIR/build"
+          keytool -genkeypair -v \
+            -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+            -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+            -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+            -keypass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --import --quit
+          "$GODOT_BIN" --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/svoi_ulitsy.apk"
+          test -s "$PROJECT_DIR/build/svoi_ulitsy.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svoi-ulitsy-android-apk
+          path: prototype-source/svoi_ulitsy/build/svoi_ulitsy.apk
+          if-no-files-found: error
+          retention-days: 14
+ || true
+            PRESET_PATH=$(unzip -Z1 "$ARCHIVE" | grep -E '(^|/)export_presets\\.cfg        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
+          test -f "$PROJECT_DIR/project.godot"
+          cat > "$PROJECT_DIR/export_presets.cfg" <<EOF
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/svoi_ulitsy.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          keystore/debug="$GITHUB_WORKSPACE/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          gradle_build/use_gradle_build=false
+          gradle_build/gradle_build_directory=""
+          gradle_build/android_source_template=""
+          gradle_build/compress_native_libraries=false
+          gradle_build/export_format=0
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="0.7.0"
+          package/unique_name="org.openai.svoiulitsy"
+          package/name="Свои улицы"
+          package/signed=true
+          package/app_category=2
+          package/retain_data_on_uninstall=false
+          package/exclude_from_recents=false
+          package/show_in_android_tv=false
+          package/show_in_app_library=true
+          graphics/opengl_debug=false
+          xr_features/xr_mode=0
+          screen/immersive_mode=true
+          screen/edge_to_edge=false
+          user_data/keep_screen_on=true
+          permissions/internet=false
+          permissions/access_network_state=false
+          EOF
+
+      - name: Configure Godot Android SDK paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+      - name: Import project and export APK
+        shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
+          mkdir -p "$PROJECT_DIR/build"
+          keytool -genkeypair -v \
+            -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+            -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+            -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+            -keypass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --import --quit
+          "$GODOT_BIN" --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/svoi_ulitsy.apk"
+          test -s "$PROJECT_DIR/build/svoi_ulitsy.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svoi-ulitsy-android-apk
+          path: prototype-source/svoi_ulitsy/build/svoi_ulitsy.apk
+          if-no-files-found: error
+          retention-days: 14
+ | head -n 1 || true)
+            if [ -n "$PRESET_PATH" ]; then
+              echo "===== ORIGINAL export_presets.cfg: $PRESET_PATH ====="
+              unzip -p "$ARCHIVE" "$PRESET_PATH"
+              echo "===== END ORIGINAL PRESET ====="
+            else
+              echo "Original archive contains no export_presets.cfg."
+            fi
+          else
+            echo "Original prototype archive is absent."
+          fi
+
       - name: Create Android export preset
         shell: bash
         run: |
