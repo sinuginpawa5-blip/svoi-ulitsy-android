@@ -28,6 +28,10 @@ var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var world_clock := 9.0
 var clock_label: Label
+var money_label: Label
+var npc_list: Array[Node3D] = []
+var cash := 5000
+var reputation := 0
 const DAY_LENGTH_SECONDS := 1200.0
 
 func _ready() -> void:
@@ -174,10 +178,12 @@ func _add_visual_car(root: Node3D, color: Color) -> void:
 
 func _build_npcs() -> void:
 	var positions := [Vector3(-5, 0, -15), Vector3(5, 0, -8), Vector3(21, 0, -18), Vector3(-12, 0, -32), Vector3(12, 0, -42), Vector3(-7, 0, 28), Vector3(20, 0, 35), Vector3(-21, 0, 45)]
+	var npc_names := ["Антон", "Дядя Миша", "Лена", "Серёга", "Тётя Зина", "Игорь", "Марина", "Паша"]
 	for i in range(positions.size()):
 		var npc := Node3D.new()
-		npc.name = "Житель района %d" % (i + 1)
+		npc.name = npc_names[i]
 		npc.position = positions[i]
+		npc_list.append(npc)
 		if i > 0:
 			npc.set_script(PEDESTRIAN_SCRIPT)
 			npc.set("patrol_axis", Vector3.RIGHT if i % 2 == 0 else Vector3.FORWARD)
@@ -224,6 +230,11 @@ func _build_ui() -> void:
 	title.text = "СВОИ УЛИЦЫ  •  САНКТ-ПЕТЕРБУРГ"
 	title.add_theme_font_size_override("font_size", 19)
 	info.add_child(title)
+	money_label = Label.new()
+	money_label.text = "НАЛИЧНЫЕ: 5 000 ₽    УВАЖЕНИЕ: 0"
+	money_label.add_theme_font_size_override("font_size", 17)
+	money_label.add_theme_color_override("font_color", Color("#f4d58d"))
+	info.add_child(money_label)
 	status_label = Label.new()
 	status_label.text = "Петроградская сторона. Добро пожаловать!"
 	info.add_child(status_label)
@@ -336,10 +347,14 @@ func _interact() -> void:
 	if mission_step == 1 and package_object and package_object.visible and player.global_position.distance_to(package_object.global_position) < 3.0:
 		_collect_package()
 		return
-	if npc_target and player.global_position.distance_to(npc_target.global_position) < 3.5:
-		_advance_story()
+	var nearby_npc := _find_nearby_npc()
+	if nearby_npc:
+		if nearby_npc == npc_target:
+			_advance_story()
+		else:
+			_talk_to_resident(nearby_npc)
 		return
-	status_label.text = "Подойди к синему седану, Антону или отмеченному предмету."
+	status_label.text = "Подойди к синему седану, жителю района или отмеченному предмету."
 
 func _enter_car() -> void:
 	in_car = true
@@ -374,9 +389,12 @@ func _advance_story() -> void:
 		1:
 			_show_dialog("Антон: Сначала забери пакет у остановки.", null)
 		2:
-			_show_dialog("Антон: Рад, что ты вернулся! Спасибо за помощь. В этом городе главное — держаться своих. Заходи вечером во двор, познакомлю с ребятами.", VOICE_ANTON_02)
+			cash += 1500
+			reputation += 5
+			_show_dialog("Антон: Рад, что ты вернулся! Спасибо за помощь. Держи 1 500 рублей. В этом городе главное — держаться своих. Заходи вечером во двор, познакомлю с ребятами.", VOICE_ANTON_02)
 			mission_step = 3
 			_update_mission_text()
+			_update_economy_ui()
 		_:
 			_show_dialog("Антон: Рад, что ты освоился. Впереди много дел — город большой.", VOICE_ANTON_03)
 	_save_game()
@@ -411,6 +429,32 @@ func _show_dialog(value: String, voice: AudioStream = null) -> void:
 		voice_player.play()
 	status_label.text = "Разговор с жителем района"
 
+func _update_economy_ui() -> void:
+	if money_label:
+		money_label.text = "НАЛИЧНЫЕ: %s ₽    УВАЖЕНИЕ: %d" % ["{:,}".format([cash]).replace(",", " "), reputation]
+
+func _find_nearby_npc() -> Node3D:
+	var closest: Node3D = null
+	var closest_distance := 3.5
+	for npc in npc_list:
+		if not is_instance_valid(npc):
+			continue
+		var distance := player.global_position.distance_to(npc.global_position)
+		if distance < closest_distance:
+			closest_distance = distance
+			closest = npc
+	return closest
+
+func _talk_to_resident(npc: Node3D) -> void:
+	var lines := [
+		"Говорят, на набережной скоро откроют новую мастерскую.",
+		"Вечером лучше пройтись по проспекту — огни красиво отражаются в канале.",
+		"Работы в городе хватает. Главное — найти людей, которым можно доверять.",
+		"Слышал, возле рынка ищут человека на подработку. Спроси у торговцев."
+	]
+	var line_index := posmod(absi(hash(npc.name + str(int(world_clock)))), lines.size())
+	_show_dialog("%s: %s" % [npc.name, lines[line_index]], null)
+
 func _update_mission_text() -> void:
 	match mission_step:
 		0: mission_label.text = "ЗАДАНИЕ: Познакомься с Антоном у проспекта."
@@ -427,7 +471,9 @@ func _save_game() -> void:
 		"player_position": [saved_player_position.x, saved_player_position.y, saved_player_position.z],
 		"car_position": [car.global_position.x, car.global_position.y, car.global_position.z],
 		"car_rotation_y": car.rotation.y,
-		"world_clock": world_clock
+		"world_clock": world_clock,
+		"cash": cash,
+		"reputation": reputation
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -452,6 +498,9 @@ func _load_game() -> void:
 			car.position = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
 		car.rotation.y = float(parsed.get("car_rotation_y", car.rotation.y))
 		world_clock = fposmod(float(parsed.get("world_clock", 9.0)), 24.0)
+		cash = int(parsed.get("cash", 5000))
+		reputation = int(parsed.get("reputation", 0))
+		_update_economy_ui()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -471,6 +520,7 @@ func _update_world_clock(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_world_clock(delta)
+	_update_economy_ui()
 	save_accumulator += delta
 	if save_accumulator >= 20.0:
 		save_accumulator = 0.0
