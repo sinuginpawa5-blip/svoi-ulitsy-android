@@ -81,9 +81,22 @@ jobs:
           ARCHIVE="$GITHUB_WORKSPACE/svoi_ulitsy_prototype_07.zip"
           if [ -f "$ARCHIVE" ]; then
             echo "Original archive found:"
-            unzip -Z1 "$ARCHIVE" | grep -Ei '(^|/)export_presets\\.cfg$|(^|/)project\\.godot        shell: bash
+            unzip -Z1 "$ARCHIVE" | grep -i 'export_presets.cfg' || true
+            PRESET_PATH=$(unzip -Z1 "$ARCHIVE" | grep -i 'export_presets.cfg' | head -n 1 || true)
+            if [ -n "$PRESET_PATH" ]; then
+              echo "===== ORIGINAL export_presets.cfg: $PRESET_PATH ====="
+              unzip -p "$ARCHIVE" "$PRESET_PATH"
+              echo "===== END ORIGINAL PRESET ====="
+            else
+              echo "Original archive contains no export_presets.cfg."
+            fi
+          else
+            echo "Original prototype archive is absent."
+          fi
+
+      - name: Create Android export preset
+        shell: bash
         run: |
-          set -euo pipefail
           PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
           test -f "$PROJECT_DIR/project.godot"
           cat > "$PROJECT_DIR/export_presets.cfg" <<EOF
