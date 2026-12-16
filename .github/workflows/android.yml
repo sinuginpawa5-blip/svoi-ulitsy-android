@@ -62,6 +62,17 @@ jobs:
           else
             cp -a "$HOME/godot/templates/." "$HOME/.local/share/godot/export_templates/4.3.stable/"
           fi
+          # The template archive stores version.txt beside the templates directory.
+          # Godot checks this file before allowing an Android export.
+          VERSION_FILE=$(find "$HOME/godot/templates" -maxdepth 3 -type f -name version.txt -print -quit)
+          if [ -n "$VERSION_FILE" ]; then
+            cp "$VERSION_FILE" "$HOME/.local/share/godot/export_templates/4.3.stable/version.txt"
+          fi
+          echo "Installed Android export templates:"
+          find "$HOME/.local/share/godot/export_templates/4.3.stable" -maxdepth 1 -type f -printf '%f\\n' | sort
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/version.txt"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
 
       - name: Create Android export preset
         shell: bash
