@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'svoi_ulitsy_prototype_07.zip'
+      - 'prototype-source/svoi_ulitsy/**'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -13,7 +13,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
-
     steps:
       - uses: actions/checkout@v4
 
@@ -22,43 +21,55 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Install Android command-line tools and SDK packages
+        shell: bash
         run: |
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          sdkmanager --sdk_root="$ANDROID_HOME" --install \
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$HOME/android-sdk}"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -L --fail --retry 3 'https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip' -o /tmp/android-cmdline-tools.zip
+          mkdir -p /tmp/android-cmdline-tools
+          unzip -q /tmp/android-cmdline-tools.zip -d /tmp/android-cmdline-tools
+          rm -rf "$SDK_ROOT/cmdline-tools/latest"
+          mv /tmp/android-cmdline-tools/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --install \
+            'platform-tools' \
             'platforms;android-34' \
             'build-tools;34.0.0' \
             'cmake;3.10.2.4988404' \
             'ndk;23.2.8568313'
 
       - name: Install Godot 4.3 and export templates
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/4.3.stable"
-          curl -L --fail 'https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip' -o "$HOME/godot/godot.zip"
+          curl -L --fail --retry 3 'https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip' -o "$HOME/godot/godot.zip"
           unzip -q "$HOME/godot/godot.zip" -d "$HOME/godot/bin"
           GODOT_BIN=$(find "$HOME/godot/bin" -maxdepth 1 -type f -name 'Godot*' | head -n 1)
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
-
-          curl -L --fail 'https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz' -o "$HOME/godot/templates.tpz"
+          curl -L --fail --retry 3 'https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz' -o "$HOME/godot/templates.tpz"
           mkdir -p "$HOME/godot/templates"
           unzip -q "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
-
           if [ -d "$HOME/godot/templates/templates" ]; then
             cp -a "$HOME/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/4.3.stable/"
           else
             cp -a "$HOME/godot/templates/." "$HOME/.local/share/godot/export_templates/4.3.stable/"
           fi
 
-      - name: Unpack project
-        run: |
-          test -f svoi_ulitsy_prototype_07.zip
-          unzip -q svoi_ulitsy_prototype_07.zip -d source
-          test -f source/svoi_ulitsy/project.godot
-
       - name: Create Android export preset
+        shell: bash
         run: |
-          cat > source/svoi_ulitsy/export_presets.cfg <<'EOF'
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
+          test -f "$PROJECT_DIR/project.godot"
+          cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
           [preset.0]
           name="Android"
           platform="Android"
@@ -105,18 +116,16 @@ jobs:
           permissions/access_network_state=false
           EOF
 
-      - name: Import and export APK
+      - name: Import project and export APK
+        shell: bash
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
-          JAVA_HOME: ${{ env.JAVA_HOME }}
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
-          PROJECT_DIR="$GITHUB_WORKSPACE/source/svoi_ulitsy"
+          set -euo pipefail
+          PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
           mkdir -p "$PROJECT_DIR/build"
-
           keytool -genkeypair -v \
             -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
             -storepass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
@@ -124,17 +133,13 @@ jobs:
             -keypass "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-
           "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --import --quit
-
-          "$GODOT_BIN" --headless --verbose --path "$PROJECT_DIR" \
-            --export-debug "Android" "$PROJECT_DIR/build/svoi_ulitsy.apk"
-
+          "$GODOT_BIN" --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/svoi_ulitsy.apk"
           test -s "$PROJECT_DIR/build/svoi_ulitsy.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: svoi-ulitsy-android-apk
-          path: source/svoi_ulitsy/build/svoi_ulitsy.apk
+          path: prototype-source/svoi_ulitsy/build/svoi_ulitsy.apk
           if-no-files-found: error
           retention-days: 14
