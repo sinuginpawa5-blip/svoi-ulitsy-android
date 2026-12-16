@@ -431,7 +431,7 @@ func _show_dialog(value: String, voice: AudioStream = null) -> void:
 
 func _update_economy_ui() -> void:
 	if money_label:
-		money_label.text = "НАЛИЧНЫЕ: %s ₽    УВАЖЕНИЕ: %d" % ["{:,}".format([cash]).replace(",", " "), reputation]
+		money_label.text = "НАЛИЧНЫЕ: %d ₽    УВАЖЕНИЕ: %d" % [cash, reputation]
 
 func _find_nearby_npc() -> Node3D:
 	var closest: Node3D = null
@@ -452,7 +452,7 @@ func _talk_to_resident(npc: Node3D) -> void:
 		"Работы в городе хватает. Главное — найти людей, которым можно доверять.",
 		"Слышал, возле рынка ищут человека на подработку. Спроси у торговцев."
 	]
-	var line_index := posmod(absi(hash(npc.name + str(int(world_clock)))), lines.size())
+	var line_index := posmod(absi(hash(str(npc.name) + str(int(world_clock)))), lines.size())
 	_show_dialog("%s: %s" % [npc.name, lines[line_index]], null)
 
 func _update_mission_text() -> void:
