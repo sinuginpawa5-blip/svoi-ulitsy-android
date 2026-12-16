@@ -24,6 +24,11 @@ var package_object: MeshInstance3D
 var voice_player: AudioStreamPlayer
 var ui_layer: CanvasLayer
 var save_accumulator := 0.0
+var world_environment: WorldEnvironment
+var sun_light: DirectionalLight3D
+var world_clock := 9.0
+var clock_label: Label
+const DAY_LENGTH_SECONDS := 1200.0
 
 func _ready() -> void:
 	_build_world()
@@ -36,19 +41,19 @@ func _ready() -> void:
 	_update_mission_text()
 
 func _build_world() -> void:
-	var world_env := WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.68, 0.74, 0.79)
 	env.ambient_light_energy = 0.85
-	world_env.environment = env
-	add_child(world_env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -25, 0)
-	sun.light_energy = 1.1
-	add_child(sun)
+	world_environment.environment = env
+	add_child(world_environment)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48, -25, 0)
+	sun_light.light_energy = 1.1
+	add_child(sun_light)
 
 	_add_box("Земля", Vector3(0, -0.55, 0), Vector3(180, 1, 180), Color("#46564d"))
 	# Центральный проспект и сетка улиц.
@@ -237,6 +242,16 @@ func _build_ui() -> void:
 	mission_label.add_theme_color_override("font_color", Color.WHITE)
 	root.add_child(mission_label)
 
+	clock_label = Label.new()
+	clock_label.anchor_left = 1.0
+	clock_label.anchor_right = 1.0
+	clock_label.position = Vector2(-310, 72)
+	clock_label.custom_minimum_size = Vector2(292, 38)
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	clock_label.add_theme_font_size_override("font_size", 18)
+	clock_label.add_theme_color_override("font_color", Color.WHITE)
+	root.add_child(clock_label)
+
 	camera_button = _make_button(root, "КАМЕРА: 3 ЛИЦО", Vector2(18, 166), Vector2(190, 48))
 	camera_button.pressed.connect(_toggle_camera)
 	interact_button = _make_button(root, "ДЕЙСТВИЕ", Vector2(18, 222), Vector2(190, 52))
@@ -411,7 +426,8 @@ func _save_game() -> void:
 		"mission_step": mission_step,
 		"player_position": [saved_player_position.x, saved_player_position.y, saved_player_position.z],
 		"car_position": [car.global_position.x, car.global_position.y, car.global_position.z],
-		"car_rotation_y": car.rotation.y
+		"car_rotation_y": car.rotation.y,
+		"world_clock": world_clock
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -435,12 +451,26 @@ func _load_game() -> void:
 		if cp is Array and cp.size() == 3:
 			car.position = Vector3(float(cp[0]), float(cp[1]), float(cp[2]))
 		car.rotation.y = float(parsed.get("car_rotation_y", car.rotation.y))
+		world_clock = fposmod(float(parsed.get("world_clock", 9.0)), 24.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
 
+func _update_world_clock(delta: float) -> void:
+	world_clock = fposmod(world_clock + delta * 24.0 / DAY_LENGTH_SECONDS, 24.0)
+	var daylight := clampf(sin((world_clock - 6.0) / 12.0 * PI), 0.0, 1.0)
+	sun_light.rotation_degrees.x = world_clock / 24.0 * 360.0 - 90.0
+	sun_light.light_energy = lerpf(0.04, 1.15, daylight)
+	sun_light.light_color = Color("#f0a66f").lerp(Color("#fff1d2"), daylight)
+	world_environment.environment.ambient_light_color = Color("#28374f").lerp(Color("#b8c5cc"), daylight)
+	world_environment.environment.ambient_light_energy = lerpf(0.22, 0.9, daylight)
+	var hour := int(world_clock)
+	var minute := int((world_clock - float(hour)) * 60.0)
+	clock_label.text = "%02d:%02d  •  ПЕТРОГРАДСКАЯ СТОРОНА" % [hour, minute]
+
 func _process(delta: float) -> void:
+	_update_world_clock(delta)
 	save_accumulator += delta
 	if save_accumulator >= 20.0:
 		save_accumulator = 0.0
