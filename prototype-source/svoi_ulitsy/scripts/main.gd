@@ -86,6 +86,38 @@ func _build_world() -> void:
 		for z in [-55, -15, 25, 65]:
 			_add_building(Vector3(x, 9, z), Vector3(19, 18, 21), Color("#9daeb0") if z % 2 == 0 else Color("#b7a18a"))
 	_add_street_furniture()
+	_add_landmarks()
+
+func _add_landmarks() -> void:
+	# Небольшая площадь с колоннадой и куполом — узнаваемый силуэт Петербурга.
+	_add_box("Площадь у собора", Vector3(69, 0.12, -48), Vector3(30, 0.25, 27), Color("#aaa18f"))
+	_add_box("Основание собора", Vector3(69, 2.2, -48), Vector3(17, 4.2, 13), Color("#d0c3a9"))
+	var dome := MeshInstance3D.new()
+	var dome_mesh := SphereMesh.new()
+	dome_mesh.radius = 5.2
+	dome_mesh.height = 6.0
+	dome.mesh = dome_mesh
+	dome.position = Vector3(69, 6.6, -48)
+	dome.material_override = _mat(Color("#647b80"))
+	add_child(dome)
+	for i in range(10):
+		var angle := TAU * float(i) / 10.0
+		var column := MeshInstance3D.new()
+		var column_mesh := CylinderMesh.new()
+		column_mesh.top_radius = 0.34
+		column_mesh.bottom_radius = 0.42
+		column_mesh.height = 5.2
+		column.mesh = column_mesh
+		column.position = Vector3(69 + cos(angle) * 10.0, 2.8, -48 + sin(angle) * 7.6)
+		column.material_override = _mat(Color("#e1d6c1"))
+		add_child(column)
+	var sign := Label3D.new()
+	sign.text = "ПЕТЕРБУРГ\nПЛОЩАДЬ У СОБОРА"
+	sign.font_size =  forty
+	sign.position = Vector3(69, 5.2, -31)
+	sign.rotation_degrees = Vector3(0, 180, 0)
+	sign.modulate = Color("#f4e8cc")
+	add_child(sign)
 
 func _building_color(seed: int) -> Color:
 	var colors := [Color("#c9ad83"), Color("#a8b5b2"), Color("#c7c0a8"), Color("#9babb0"), Color("#b58e73")]
