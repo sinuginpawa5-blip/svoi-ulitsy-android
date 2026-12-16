@@ -113,7 +113,7 @@ func _add_landmarks() -> void:
 		add_child(column)
 	var sign := Label3D.new()
 	sign.text = "ПЕТЕРБУРГ\nПЛОЩАДЬ У СОБОРА"
-	sign.font_size =  forty
+	sign.font_size = 48
 	sign.position = Vector3(69, 5.2, -31)
 	sign.rotation_degrees = Vector3(0, 180, 0)
 	sign.modulate = Color("#f4e8cc")
