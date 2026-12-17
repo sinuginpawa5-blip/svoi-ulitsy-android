@@ -102,7 +102,7 @@ jobs:
           [preset.0]
           name="Android"
           platform="Android"
-          runnable=true
+          runnable=false
           advanced_options=false
           dedicated_server=false
           custom_features=""
@@ -125,8 +125,14 @@ jobs:
           gradle_build/android_source_template=""
           gradle_build/compress_native_libraries=false
           gradle_build/export_format=0
-          gradle_build/min_sdk=""
-          gradle_build/target_sdk=""
+          version/min_sdk=24
+          version/target_sdk=34
+          keystore/debug=""
+          keystore/debug_user=""
+          keystore/debug_password=""
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
           architectures/armeabi-v7a=false
           architectures/arm64-v8a=true
           architectures/x86=false
@@ -168,7 +174,15 @@ jobs:
           set -euo pipefail
           PROJECT_DIR="$GITHUB_WORKSPACE/prototype-source/svoi_ulitsy"
           mkdir -p "$PROJECT_DIR/build"
-          "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --import --quit
+          echo "Godot version:"
+          "$GODOT_BIN" --version
+          echo "Android SDK: $ANDROID_HOME"
+          echo "Java SDK: $JAVA_HOME"
+          echo "Export preset:"
+          sed -n '1,180p' "$PROJECT_DIR/export_presets.cfg"
+          echo "Importing project..."
+          "$GODOT_BIN" --headless --editor --verbose --path "$PROJECT_DIR" --import --quit 2>&1 | tee "$RUNNER_TEMP/godot-import.log"
+          echo "Exporting APK..."
           "$GODOT_BIN" --headless --verbose --path "$PROJECT_DIR" --export-debug "Android" "$PROJECT_DIR/build/svoi_ulitsy.apk" 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
           test -s "$PROJECT_DIR/build/svoi_ulitsy.apk"
           file "$PROJECT_DIR/build/svoi_ulitsy.apk"
